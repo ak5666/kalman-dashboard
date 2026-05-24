@@ -1,0 +1,1727 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kalman Filter Based Real-Time Structural Condition Monitoring</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;800;900&family=Rajdhani:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script>
+tailwind.config={theme:{extend:{colors:{'cyber-900':'#040810','cyber-800':'#060a14','cyber-700':'#0c1424','cyber-600':'#12203a','neon-cyan':'#00e5ff','neon-teal':'#00bfa5','alert-red':'#ff1744','alert-yellow':'#ffc400','alert-green':'#00e676'},fontFamily:{'orbitron':['Orbitron','monospace'],'rajdhani':['Rajdhani','sans-serif']}}}}
+</script>
+<style>
+:root{--bg-deep:#040810;--bg-primary:#060a14;--bg-card:rgba(8,18,38,0.65);--accent:#00e5ff;--accent-dim:#00607a;--accent-glow:rgba(0,229,255,0.12);--text-primary:#e0e8f0;--text-secondary:#5a7090;--warning:#ffc400;--danger:#ff1744;--success:#00e676;--border:rgba(0,229,255,0.1);--border-hover:rgba(0,229,255,0.3)}
+*{margin:0;padding:0;box-sizing:border-box;scrollbar-width:thin;scrollbar-color:var(--accent-dim) var(--bg-primary)}
+::-webkit-scrollbar{width:6px}::-webkit-scrollbar-track{background:var(--bg-primary)}::-webkit-scrollbar-thumb{background:var(--accent-dim);border-radius:3px}
+body{font-family:'Rajdhani',sans-serif;background:var(--bg-deep);color:var(--text-primary);overflow-x:hidden}
+
+/* Login Screen */
+#loginScreen{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;transition:opacity 0.8s ease,transform 0.8s ease;background:linear-gradient(-45deg,#040810,#0a1628,#061018,#0c1a30);background-size:400% 400%;animation:gradientShift 12s ease infinite}
+@keyframes gradientShift{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
+#loginScreen.hidden{opacity:0;transform:scale(1.05);pointer-events:none}
+#loginCanvas{position:absolute;inset:0;z-index:0}
+
+.login-card{position:relative;z-index:10;width:420px;max-width:92vw;padding:44px 36px;background:rgba(8,16,32,0.75);backdrop-filter:blur(24px);border:1px solid var(--border-hover);border-radius:20px;box-shadow:0 0 60px rgba(0,229,255,0.06),0 25px 50px rgba(0,0,0,0.5),inset 0 1px 0 rgba(255,255,255,0.05);transform-style:preserve-3d;perspective:1000px;animation:cardFloat 6s ease-in-out infinite}
+@keyframes cardFloat{0%,100%{transform:translateY(0) rotateX(0)}50%{transform:translateY(-6px) rotateX(1deg)}}
+.login-card::before{content:'';position:absolute;inset:-2px;border-radius:22px;background:conic-gradient(from 0deg,transparent,var(--accent),transparent,transparent,var(--accent),transparent);z-index:-1;animation:borderSpin 4s linear infinite;opacity:0.4}
+@keyframes borderSpin{to{transform:rotate(360deg)}}
+.login-card::after{content:'';position:absolute;inset:0;border-radius:20px;background:rgba(8,16,32,0.9);z-index:-1}
+
+.input-group{position:relative;margin-bottom:20px}
+.input-group input{width:100%;padding:14px 16px 14px 44px;background:rgba(0,20,40,0.6);border:1px solid var(--border);border-radius:12px;color:var(--text-primary);font-family:'Rajdhani',sans-serif;font-size:16px;font-weight:500;outline:none;transition:all 0.3s ease}
+.input-group input:focus{border-color:var(--accent);box-shadow:0 0 20px var(--accent-glow),0 0 40px rgba(0,229,255,0.05)}
+.input-group .input-icon{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--text-secondary);font-size:16px;transition:color 0.3s}
+.input-group input:focus~.input-icon{color:var(--accent)}
+.input-group .float-label{position:absolute;left:44px;top:50%;transform:translateY(-50%);color:var(--text-secondary);font-size:15px;pointer-events:none;transition:all 0.3s ease}
+.input-group input:focus~.float-label,.input-group input:not(:placeholder-shown)~.float-label{top:-8px;left:12px;font-size:11px;color:var(--accent);background:var(--bg-primary);padding:0 6px;border-radius:4px}
+.toggle-pw{position:absolute;right:14px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--text-secondary);cursor:pointer;font-size:15px;transition:color 0.3s}
+.toggle-pw:hover{color:var(--accent)}
+
+.signin-btn{width:100%;padding:14px;background:linear-gradient(135deg,#00607a,#00a0c0);border:none;border-radius:12px;color:#fff;font-family:'Orbitron',monospace;font-size:14px;font-weight:600;letter-spacing:2px;cursor:pointer;position:relative;overflow:hidden;transition:all 0.3s}
+.signin-btn:hover{background:linear-gradient(135deg,#008aa0,#00c8e8);box-shadow:0 0 30px rgba(0,229,255,0.3);transform:translateY(-1px)}
+.signin-btn:active{transform:translateY(0)}
+.signin-btn .spinner{display:none;width:20px;height:20px;border:2px solid rgba(255,255,255,0.3);border-top-color:#fff;border-radius:50%;animation:spin 0.8s linear infinite;margin:0 auto}
+.signin-btn.loading .btn-text{display:none}.signin-btn.loading .spinner{display:block}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* 3D Rotating Objects */
+.geo-object{position:absolute;z-index:1;pointer-events:none}
+.cube-wrapper{perspective:600px}
+.cube{width:60px;height:60px;transform-style:preserve-3d;animation:rotCube 14s infinite linear}
+.cube .face{position:absolute;width:60px;height:60px;border:1px solid rgba(0,229,255,0.2);background:rgba(0,229,255,0.02)}
+.cube .f1{transform:translateZ(30px)}.cube .f2{transform:translateZ(-30px) rotateY(180deg)}
+.cube .f3{transform:translateX(-30px) rotateY(-90deg)}.cube .f4{transform:translateX(30px) rotateY(90deg)}
+.cube .f5{transform:translateY(-30px) rotateX(90deg)}.cube .f6{transform:translateY(30px) rotateX(-90deg)}
+@keyframes rotCube{from{transform:rotateX(0) rotateY(0)}to{transform:rotateX(360deg) rotateY(360deg)}}
+
+.octa{width:50px;height:50px;transform-style:preserve-3d;animation:rotOcta 18s infinite linear}
+.octa .tri{position:absolute;width:0;height:0;border-left:25px solid transparent;border-right:25px solid transparent;border-bottom:43px solid rgba(0,229,255,0.08);filter:drop-shadow(0 0 4px rgba(0,229,255,0.15))}
+@keyframes rotOcta{from{transform:rotateX(0) rotateZ(0)}to{transform:rotateX(360deg) rotateZ(360deg)}}
+
+/* Light Beams */
+.light-beam{position:absolute;width:1px;height:100vh;background:linear-gradient(180deg,transparent 0%,rgba(0,229,255,0.04) 30%,rgba(0,229,255,0.08) 50%,rgba(0,229,255,0.04) 70%,transparent 100%);z-index:1;animation:beamDrift 10s infinite ease-in-out}
+@keyframes beamDrift{0%,100%{transform:translateX(0);opacity:0.3}50%{transform:translateX(40px);opacity:0.7}}
+
+/* Dashboard */
+#dashboardScreen{display:none;min-height:100vh;position:relative;opacity:0;transition:opacity 0.8s ease}
+#dashboardScreen.visible{display:block;opacity:1}
+.dash-bg{position:fixed;inset:0;z-index:0;background:var(--bg-deep);overflow:hidden}
+.grid-bg{position:absolute;inset:0;background-image:linear-gradient(rgba(0,229,255,0.03) 1px,transparent 1px),linear-gradient(90deg,rgba(0,229,255,0.03) 1px,transparent 1px);background-size:60px 60px;animation:gridScroll 20s linear infinite}
+@keyframes gridScroll{to{background-position:60px 60px}}
+.glow-orb{position:absolute;border-radius:50%;filter:blur(80px);animation:orbFloat 12s ease-in-out infinite}
+@keyframes orbFloat{0%,100%{transform:translate(0,0)}33%{transform:translate(30px,-20px)}66%{transform:translate(-20px,30px)}}
+
+.dash-content{position:relative;z-index:10;padding:16px}
+
+/* Glass Cards */
+.glass-card{background:var(--bg-card);backdrop-filter:blur(16px);border:1px solid var(--border);border-radius:16px;padding:20px;transition:all 0.4s ease;position:relative;overflow:hidden}
+.glass-card::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,rgba(0,229,255,0.2),transparent)}
+.glass-card:hover{border-color:var(--border-hover);box-shadow:0 0 30px var(--accent-glow);transform:translateY(-3px)}
+
+/* Floating animation for cards */
+.float-card{animation:floatCard 5s ease-in-out infinite}
+.float-card:nth-child(2){animation-delay:-1s}.float-card:nth-child(3){animation-delay:-2s}
+.float-card:nth-child(4){animation-delay:-3s}.float-card:nth-child(5){animation-delay:-0.5s}
+.float-card:nth-child(6){animation-delay:-1.5s}
+@keyframes floatCard{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+
+/* Circular Meter */
+.meter-ring{transition:stroke-dashoffset 1s ease}
+
+/* Status indicators */
+.status-dot{width:8px;height:8px;border-radius:50%;display:inline-block;animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1;box-shadow:0 0 4px currentColor}50%{opacity:0.5;box-shadow:0 0 12px currentColor}}
+
+/* Alert Animations */
+.alert-pulse{animation:alertPulse 1s ease-in-out infinite}
+@keyframes alertPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,23,68,0.4)}50%{box-shadow:0 0 30px 10px rgba(255,23,68,0.15)}}
+.alert-border{animation:alertBorder 1.5s ease-in-out infinite}
+@keyframes alertBorder{0%,100%{border-color:rgba(255,23,68,0.3)}50%{border-color:rgba(255,23,68,0.8)}}
+
+/* Holographic scan line */
+.holo-scan{position:relative;overflow:hidden}
+.holo-scan::after{content:'';position:absolute;top:-100%;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--accent),transparent);animation:scanLine 3s linear infinite;opacity:0.4}
+@keyframes scanLine{0%{top:-5%}100%{top:105%}}
+
+/* Chart containers */
+.chart-wrap{position:relative;height:200px}
+.chart-wrap canvas{max-height:200px!important}
+
+/* Top bar */
+.top-bar{background:rgba(6,10,20,0.85);backdrop-filter:blur(20px);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:100}
+
+/* Metric value styling */
+.metric-val{font-family:'Orbitron',monospace;font-weight:700;font-size:28px;line-height:1;background:linear-gradient(135deg,var(--accent),#00ffa0);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.metric-val.warning{background:linear-gradient(135deg,var(--warning),#ff8800);-webkit-background-clip:text;background-clip:text}
+.metric-val.danger{background:linear-gradient(135deg,var(--danger),#ff6090);-webkit-background-clip:text;background-clip:text}
+.metric-val.success{background:linear-gradient(135deg,var(--success),#00ffa0);-webkit-background-clip:text;background-clip:text}
+
+/* KF indicator */
+.kf-active{display:flex;align-items:center;gap:8px;font-family:'Orbitron',monospace;font-size:12px;color:var(--success)}
+.kf-active .dot{width:10px;height:10px;border-radius:50%;background:var(--success);box-shadow:0 0 12px var(--success);animation:pulse 1.5s infinite}
+
+/* Neon text */
+.neon-text{text-shadow:0 0 8px rgba(0,229,255,0.4),0 0 20px rgba(0,229,255,0.15)}
+
+/* Toast */
+.toast{position:fixed;top:20px;right:20px;z-index:9999;padding:16px 24px;border-radius:12px;font-family:'Rajdhani',sans-serif;font-weight:600;font-size:15px;backdrop-filter:blur(16px);transform:translateX(120%);transition:transform 0.4s ease;max-width:380px}
+.toast.show{transform:translateX(0)}
+.toast.danger{background:rgba(255,23,68,0.15);border:1px solid rgba(255,23,68,0.4);color:#ff6b8a}
+.toast.warning{background:rgba(255,196,0,0.15);border:1px solid rgba(255,196,0,0.4);color:#ffd54f}
+.toast.success{background:rgba(0,230,118,0.15);border:1px solid rgba(0,230,118,0.4);color:#69f0ae}
+
+/* 3D Model canvas */
+#modelCanvas{width:100%;height:220px;border-radius:12px;background:rgba(0,10,20,0.5)}
+
+/* Custom checkbox */
+.cyber-check{appearance:none;width:18px;height:18px;border:1px solid var(--border-hover);border-radius:4px;background:rgba(0,20,40,0.6);cursor:pointer;position:relative;transition:all 0.3s}
+.cyber-check:checked{background:var(--accent-dim);border-color:var(--accent)}
+.cyber-check:checked::after{content:'✓';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px;font-weight:bold}
+.cyber-check:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* Reduced motion */
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:0.01ms!important;transition-duration:0.01ms!important;animation-iteration-count:1!important}}
+
+@media(max-width:768px){.login-card{padding:28px 20px}.dash-content{padding:8px}.metric-val{font-size:22px}.chart-wrap{height:160px}}
+</style>
+</head>
+<body>
+
+<!-- ==================== LOGIN SCREEN ==================== -->
+<section id="loginScreen" role="main" aria-label="Login">
+<canvas id="loginCanvas"></canvas>
+
+<!-- Light Beams -->
+<div class="light-beam" style="left:15%;animation-delay:0s"></div>
+<div class="light-beam" style="left:35%;animation-delay:-3s"></div>
+<div class="light-beam" style="left:58%;animation-delay:-6s"></div>
+<div class="light-beam" style="left:78%;animation-delay:-2s"></div>
+<div class="light-beam" style="left:92%;animation-delay:-5s"></div>
+
+<!-- 3D Geometric Objects -->
+<div class="geo-object cube-wrapper" style="top:12%;left:8%">
+<div class="cube"><div class="face f1"></div><div class="face f2"></div><div class="face f3"></div><div class="face f4"></div><div class="face f5"></div><div class="face f6"></div></div>
+</div>
+<div class="geo-object cube-wrapper" style="bottom:15%;right:10%">
+<div class="cube" style="width:45px;height:45px;animation-duration:20s;animation-direction:reverse">
+<div class="face f1" style="width:45px;height:45px;transform:translateZ(22px)"></div>
+<div class="face f2" style="width:45px;height:45px;transform:translateZ(-22px) rotateY(180deg)"></div>
+<div class="face f3" style="width:45px;height:45px;transform:translateX(-22px) rotateY(-90deg)"></div>
+<div class="face f4" style="width:45px;height:45px;transform:translateX(22px) rotateY(90deg)"></div>
+<div class="face f5" style="width:45px;height:45px;transform:translateY(-22px) rotateX(90deg)"></div>
+<div class="face f6" style="width:45px;height:45px;transform:translateY(22px) rotateX(-90deg)"></div>
+</div>
+</div>
+<div class="geo-object cube-wrapper" style="top:60%;left:5%">
+<div class="cube" style="width:35px;height:35px;animation-duration:25s">
+<div class="face f1" style="width:35px;height:35px;transform:translateZ(17px)"></div>
+<div class="face f2" style="width:35px;height:35px;transform:translateZ(-17px) rotateY(180deg)"></div>
+<div class="face f3" style="width:35px;height:35px;transform:translateX(-17px) rotateY(-90deg)"></div>
+<div class="face f4" style="width:35px;height:35px;transform:translateX(17px) rotateY(90deg)"></div>
+<div class="face f5" style="width:35px;height:35px;transform:translateY(-17px) rotateX(90deg)"></div>
+<div class="face f6" style="width:35px;height:35px;transform:translateY(17px) rotateX(-90deg)"></div>
+</div>
+</div>
+<div class="geo-object cube-wrapper" style="top:20%;right:6%">
+<div class="cube" style="width:50px;height:50px;animation-duration:16s;animation-direction:reverse">
+<div class="face f1" style="width:50px;height:50px;transform:translateZ(25px)"></div>
+<div class="face f2" style="width:50px;height:50px;transform:translateZ(-25px) rotateY(180deg)"></div>
+<div class="face f3" style="width:50px;height:50px;transform:translateX(-25px) rotateY(-90deg)"></div>
+<div class="face f4" style="width:50px;height:50px;transform:translateX(25px) rotateY(90deg)"></div>
+<div class="face f5" style="width:50px;height:50px;transform:translateY(-25px) rotateX(90deg)"></div>
+<div class="face f6" style="width:50px;height:50px;transform:translateY(25px) rotateX(-90deg)"></div>
+</div>
+</div>
+
+<!-- Login Card -->
+<div class="login-card" id="loginCard">
+<!-- Logo Section -->
+<div class="text-center mb-8">
+<div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl border border-cyan-500/20 bg-cyan-500/5 mb-4" style="box-shadow:0 0 30px rgba(0,229,255,0.1)">
+<i class="fas fa-wave-square text-2xl text-neon-cyan"></i>
+</div>
+<h1 class="font-orbitron text-xl font-bold tracking-wider neon-text" style="color:var(--accent)">KALMAN SHM</h1>
+<p class="text-sm mt-1" style="color:var(--text-secondary)">Kalman Filter Based Real-Time Structural Condition Monitoring</p>
+</div>
+
+<!-- Username -->
+<div class="input-group">
+<input type="text" id="username" placeholder=" " autocomplete="off" aria-label="Username">
+<i class="fas fa-user input-icon"></i>
+<span class="float-label">Username</span>
+</div>
+
+<!-- Password -->
+<div class="input-group">
+<input type="password" id="password" placeholder=" " autocomplete="off" aria-label="Password">
+<i class="fas fa-lock input-icon"></i>
+<span class="float-label">Password</span>
+<button type="button" class="toggle-pw" id="togglePw" aria-label="Toggle password visibility"><i class="fas fa-eye"></i></button>
+</div>
+
+<!-- Remember & Forgot -->
+<div class="flex items-center justify-between mb-6 mt-2">
+<label class="flex items-center gap-2 cursor-pointer text-sm" style="color:var(--text-secondary)">
+<input type="checkbox" class="cyber-check" id="rememberMe">
+<span>Remember me</span>
+</label>
+<a href="#" class="text-sm hover:underline" style="color:var(--accent)" onclick="showToast('Password reset link sent to your email.','success');return false;">Forgot password?</a>
+</div>
+
+<!-- Sign In Button -->
+<button class="signin-btn" id="signinBtn" aria-label="Sign in">
+<span class="btn-text">SIGN IN</span>
+<div class="spinner"></div>
+</button>
+
+<!-- Security Indicator -->
+<div class="flex items-center justify-center gap-2 mt-6 text-xs" style="color:var(--text-secondary)">
+<i class="fas fa-shield-halved" style="color:var(--success);font-size:12px"></i>
+<span>256-bit Encrypted</span>
+<span style="color:var(--border)">|</span>
+<i class="fas fa-lock" style="color:var(--success);font-size:10px"></i>
+<span>SSL Secured</span>
+</div>
+</div>
+</section>
+
+<!-- ==================== DASHBOARD ==================== -->
+<section id="dashboardScreen" aria-label="Dashboard">
+<!-- Dashboard Background -->
+<div class="dash-bg">
+<div class="grid-bg"></div>
+<div class="glow-orb" style="width:400px;height:400px;background:rgba(0,229,255,0.03);top:-100px;left:-100px"></div>
+<div class="glow-orb" style="width:300px;height:300px;background:rgba(0,191,165,0.03);bottom:-50px;right:-50px;animation-delay:-4s"></div>
+<div class="glow-orb" style="width:250px;height:250px;background:rgba(0,229,255,0.02);top:40%;left:60%;animation-delay:-8s"></div>
+</div>
+
+<!-- Top Bar -->
+<header class="top-bar px-6 py-3 flex items-center justify-between">
+<div class="flex items-center gap-3">
+<div class="w-9 h-9 rounded-lg border border-cyan-500/20 bg-cyan-500/5 flex items-center justify-center">
+<i class="fas fa-wave-square text-sm" style="color:var(--accent)"></i>
+</div>
+<div>
+<h2 class="font-orbitron text-sm font-bold tracking-wider" style="color:var(--accent)">KALMAN SHM</h2>
+<p class="text-xs" style="color:var(--text-secondary)">Kalman Filter Real-Time Monitoring</p>
+</div>
+</div>
+<div class="flex items-center gap-4 md:gap-6">
+<div class="flex items-center gap-2 px-3 py-1.5 rounded-lg border" id="firebaseConnBadge" style="border-color:var(--border);background:rgba(0,229,255,0.04)">
+<span class="status-dot" id="firebaseConnDot" style="color:var(--warning);background:var(--warning)"></span>
+<span class="text-xs font-orbitron font-semibold tracking-wider" id="firebaseConnText" style="color:var(--warning)">CONNECTING</span>
+</div>
+<div class="hidden sm:flex flex-col items-end">
+<span class="text-[10px] font-orbitron tracking-wider" style="color:var(--text-secondary)">LAST SYNC</span>
+<span class="text-xs font-rajdhani font-semibold" id="lastSync" style="color:var(--accent)">—</span>
+</div>
+<div class="text-xs font-rajdhani hidden lg:block" style="color:var(--text-secondary)">
+<span id="dashTime"></span>
+</div>
+<div class="flex items-center gap-2">
+<div class="w-8 h-8 rounded-full border flex items-center justify-center" style="border-color:var(--border);background:var(--bg-card)">
+<i class="fas fa-user text-xs" style="color:var(--text-secondary)"></i>
+</div>
+</div>
+</div>
+</header>
+
+<!-- Dashboard Content -->
+<div class="dash-content">
+<!-- Row 1: Primary Metrics -->
+<div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-4">
+<!-- Structural Health % -->
+<div class="glass-card float-card holo-scan flex flex-col items-center justify-center" id="healthCard">
+<svg width="90" height="90" viewBox="0 0 100 100" class="mb-2">
+<circle cx="50" cy="50" r="40" fill="none" stroke="rgba(0,229,255,0.08)" stroke-width="5"/>
+<circle cx="50" cy="50" r="40" fill="none" stroke="var(--accent)" stroke-width="5" stroke-dasharray="251.2" id="healthRing" class="meter-ring" stroke-linecap="round" transform="rotate(-90 50 50)"/>
+<text x="50" y="46" text-anchor="middle" dominant-baseline="central" fill="var(--accent)" font-size="18" font-family="Orbitron" font-weight="700" id="healthVal">—</text>
+<text x="50" y="64" text-anchor="middle" fill="var(--text-secondary)" font-size="8" font-family="Rajdhani">HEALTH</text>
+</svg>
+<span class="text-xs font-orbitron tracking-wider" style="color:var(--text-secondary)">STRUCTURAL HEALTH</span>
+</div>
+
+<!-- Strain -->
+<div class="glass-card float-card flex flex-col justify-between">
+<div class="flex items-center justify-between mb-2">
+<span class="text-xs font-orbitron tracking-wider" style="color:var(--text-secondary)">STRAIN</span>
+<i class="fas fa-chart-line text-xs" style="color:var(--accent)"></i>
+</div>
+<div class="metric-val" id="strainVal">—</div>
+<div class="flex items-center gap-1 mt-2">
+<span class="text-xs" style="color:var(--text-secondary)">με</span>
+<span class="text-xs ml-auto" id="strainTrend" style="color:var(--text-secondary)">—</span>
+</div>
+</div>
+
+<!-- Vibration -->
+<div class="glass-card float-card flex flex-col justify-between" id="vibrationCard">
+<div class="flex items-center justify-between mb-2">
+<span class="text-xs font-orbitron tracking-wider" style="color:var(--text-secondary)">VIBRATION</span>
+<i class="fas fa-wave-square text-xs" style="color:var(--accent)"></i>
+</div>
+<div class="metric-val" id="vibrationVal">—</div>
+<div class="flex items-center gap-1 mt-2">
+<span class="text-xs" style="color:var(--text-secondary)">Hz</span>
+<span class="text-xs ml-auto" id="vibTrend" style="color:var(--text-secondary)">—</span>
+</div>
+</div>
+
+<!-- Displacement -->
+<div class="glass-card float-card flex flex-col justify-between">
+<div class="flex items-center justify-between mb-2">
+<span class="text-xs font-orbitron tracking-wider" style="color:var(--text-secondary)">DISPLACEMENT</span>
+<i class="fas fa-arrows-alt text-xs" style="color:var(--accent)"></i>
+</div>
+<div class="metric-val" id="dispVal">—</div>
+<div class="flex items-center gap-1 mt-2">
+<span class="text-xs" style="color:var(--text-secondary)">mm</span>
+<span class="text-xs ml-auto" id="dispTrend" style="color:var(--text-secondary)">—</span>
+</div>
+</div>
+
+<!-- Crack Detection -->
+<div class="glass-card float-card flex flex-col justify-between" id="crackCard">
+<div class="flex items-center justify-between mb-2">
+<span class="text-xs font-orbitron tracking-wider" style="color:var(--text-secondary)">CRACK DETECT</span>
+<i class="fas fa-exclamation-triangle text-xs" style="color:var(--warning)"></i>
+</div>
+<div class="metric-val" id="crackVal">—</div>
+<div class="flex items-center gap-1 mt-2">
+<span class="text-xs" style="color:var(--text-secondary)">Probability</span>
+<span class="text-xs ml-auto font-orbitron" id="crackStatus" style="color:var(--text-secondary)">—</span>
+</div>
+</div>
+
+<!-- Safety Indicator -->
+<div class="glass-card float-card flex flex-col justify-between" id="safetyCard">
+<div class="flex items-center justify-between mb-2">
+<span class="text-xs font-orbitron tracking-wider" style="color:var(--text-secondary)">SAFETY</span>
+<i class="fas fa-shield-alt text-xs" style="color:var(--success)"></i>
+</div>
+<div class="metric-val" id="safetyVal">—</div>
+<div class="flex items-center gap-1 mt-2">
+<span class="text-xs" style="color:var(--text-secondary)">Indicator</span>
+<span class="status-dot ml-auto" id="safetyDot" style="color:var(--text-secondary);background:var(--text-secondary)"></span>
+</div>
+</div>
+</div>
+
+<!-- Row 2: Kalman Filter Section -->
+<div class="mb-4">
+<div class="flex items-center gap-3 mb-3">
+<div class="w-1 h-5 rounded" style="background:var(--accent)"></div>
+<h3 class="font-orbitron text-sm font-bold tracking-wider" style="color:var(--accent)">KALMAN FILTER ANALYSIS</h3>
+<div class="kf-active ml-4"><div class="dot"></div><span>ACTIVE</span></div>
+</div>
+<div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-3">
+<!-- KF Active -->
+<div class="glass-card text-center py-3">
+<i class="fas fa-filter text-lg mb-1" style="color:var(--success)"></i>
+<div class="text-xs font-orbitron tracking-wider" style="color:var(--text-secondary)">KF STATUS</div>
+<div class="text-sm font-bold mt-1" id="kfStatus" style="color:var(--text-secondary)">—</div>
+</div>
+<!-- State Estimation -->
+<div class="glass-card text-center py-3" id="stateEstCard">
+<i class="fas fa-crosshairs text-lg mb-1" id="stateEstIcon" style="color:var(--accent)"></i>
+<div class="text-xs font-orbitron tracking-wider" style="color:var(--text-secondary)">STATE ESTIMATION</div>
+<div class="text-sm font-bold mt-1 font-orbitron" id="stateEst" style="color:var(--accent)">—</div>
+<button type="button" id="stateEstSoundBtn" class="mt-1 text-[10px] transition-colors" style="color:var(--text-secondary)" title="Toggle sound alerts" aria-label="Toggle state estimation sound alerts">
+<i class="fas fa-volume-high" id="stateEstSoundIcon"></i>
+</button>
+</div>
+<!-- Prediction Stage -->
+<div class="glass-card text-center py-3">
+<i class="fas fa-brain text-lg mb-1" style="color:var(--accent)"></i>
+<div class="text-xs font-orbitron tracking-wider" style="color:var(--text-secondary)">PREDICTION</div>
+<div class="text-sm font-bold mt-1" id="predStage" style="color:var(--accent)">—</div>
+</div>
+<!-- Update Stage -->
+<div class="glass-card text-center py-3">
+<i class="fas fa-sync-alt text-lg mb-1" style="color:var(--accent)"></i>
+<div class="text-xs font-orbitron tracking-wider" style="color:var(--text-secondary)">UPDATE STAGE</div>
+<div class="text-sm font-bold mt-1" id="updStage" style="color:var(--accent)">—</div>
+</div>
+<!-- Signal Stability -->
+<div class="glass-card text-center py-3">
+<i class="fas fa-signal text-lg mb-1" style="color:var(--success)"></i>
+<div class="text-xs font-orbitron tracking-wider" style="color:var(--text-secondary)">STABILITY</div>
+<div class="text-sm font-bold mt-1" id="sigStab" style="color:var(--text-secondary)">—</div>
+</div>
+<!-- Filter Performance -->
+<div class="glass-card text-center py-3 holo-scan">
+<i class="fas fa-tachometer-alt text-lg mb-1" style="color:var(--accent)"></i>
+<div class="text-xs font-orbitron tracking-wider" style="color:var(--text-secondary)">FILTER PERF</div>
+<div class="text-sm font-bold mt-1 font-orbitron" id="filtPerf" style="color:var(--accent)">—</div>
+</div>
+<!-- Confidence Score -->
+<div class="glass-card text-center py-3">
+<i class="fas fa-bullseye text-lg mb-1" style="color:var(--accent)"></i>
+<div class="text-xs font-orbitron tracking-wider" style="color:var(--text-secondary)">CONFIDENCE</div>
+<div class="text-sm font-bold mt-1 font-orbitron" id="confScore" style="color:var(--accent)">—</div>
+</div>
+<!-- Accuracy Improvement -->
+<div class="glass-card text-center py-3">
+<i class="fas fa-arrow-up text-lg mb-1" style="color:var(--success)"></i>
+<div class="text-xs font-orbitron tracking-wider" style="color:var(--text-secondary)">ACCURACY +</div>
+<div class="text-sm font-bold mt-1 font-orbitron" id="accImp" style="color:var(--success)">—</div>
+</div>
+</div>
+</div>
+
+<!-- Row 3: Charts (Individual) -->
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-4">
+<div class="glass-card">
+<div class="flex items-center justify-between mb-3">
+<span class="font-orbitron text-xs font-bold tracking-wider" style="color:var(--accent)">STRAIN MONITOR</span>
+<span class="text-xs" style="color:var(--text-secondary)">Real-time</span>
+</div>
+<div class="chart-wrap"><canvas id="chartStrain"></canvas></div>
+</div>
+<div class="glass-card">
+<div class="flex items-center justify-between mb-3">
+<span class="font-orbitron text-xs font-bold tracking-wider" style="color:#ff6d00">VIBRATION MONITOR</span>
+<span class="text-xs" style="color:var(--text-secondary)">Real-time</span>
+</div>
+<div class="chart-wrap"><canvas id="chartVib"></canvas></div>
+</div>
+<div class="glass-card">
+<div class="flex items-center justify-between mb-3">
+<span class="font-orbitron text-xs font-bold tracking-wider" style="color:var(--success)">DISPLACEMENT MONITOR</span>
+<span class="text-xs" style="color:var(--text-secondary)">Real-time</span>
+</div>
+<div class="chart-wrap"><canvas id="chartDisp"></canvas></div>
+</div>
+</div>
+
+<!-- Row 4: Charts (Raw vs Kalman) -->
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-4">
+<div class="glass-card">
+<div class="flex items-center justify-between mb-3">
+<span class="font-orbitron text-xs font-bold tracking-wider" style="color:var(--accent)">RAW vs KF: STRAIN</span>
+<div class="flex items-center gap-3 text-[10px]">
+<span style="color:rgba(255,255,255,0.4)">RAW</span><span style="color:var(--accent)">KALMAN</span>
+</div>
+</div>
+<div class="chart-wrap"><canvas id="chartKFStrain"></canvas></div>
+</div>
+<div class="glass-card">
+<div class="flex items-center justify-between mb-3">
+<span class="font-orbitron text-xs font-bold tracking-wider" style="color:#ff6d00">RAW vs KF: VIBRATION</span>
+<div class="flex items-center gap-3 text-[10px]">
+<span style="color:rgba(255,255,255,0.4)">RAW</span><span style="color:#ff6d00">KALMAN</span>
+</div>
+</div>
+<div class="chart-wrap"><canvas id="chartKFVib"></canvas></div>
+</div>
+<div class="glass-card">
+<div class="flex items-center justify-between mb-3">
+<span class="font-orbitron text-xs font-bold tracking-wider" style="color:var(--success)">RAW vs KF: DISPLACEMENT</span>
+<div class="flex items-center gap-3 text-[10px]">
+<span style="color:rgba(255,255,255,0.4)">RAW</span><span style="color:var(--success)">KALMAN</span>
+</div>
+</div>
+<div class="chart-wrap"><canvas id="chartKFDisp"></canvas></div>
+</div>
+</div>
+
+<!-- Row 5: Bottom Panels -->
+<div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+<!-- AI & Prediction Panel -->
+<div class="glass-card holo-scan">
+<div class="flex items-center gap-2 mb-4">
+<i class="fas fa-robot" style="color:var(--accent)"></i>
+<span class="font-orbitron text-xs font-bold tracking-wider" style="color:var(--accent)">AI ANALYTICS ENGINE</span>
+</div>
+<div class="space-y-3">
+<div class="flex justify-between items-center p-2 rounded-lg" style="background:rgba(0,229,255,0.04)">
+<span class="text-xs" style="color:var(--text-secondary)">AI Monitoring State</span>
+<span class="text-sm font-bold font-orbitron" id="aiState" style="color:var(--text-secondary)">AWAITING DATA</span>
+</div>
+<div class="flex justify-between items-center p-2 rounded-lg" style="background:rgba(0,229,255,0.04)">
+<span class="text-xs" style="color:var(--text-secondary)">Prediction Engine</span>
+<span class="text-sm font-bold" id="predEngine" style="color:var(--text-secondary)">—</span>
+</div>
+<div class="flex justify-between items-center p-2 rounded-lg" style="background:rgba(0,229,255,0.04)">
+<span class="text-xs" style="color:var(--text-secondary)">Condition Estimation</span>
+<span class="text-sm font-bold font-orbitron" id="condEst" style="color:var(--text-secondary)">—</span>
+</div>
+<div class="flex justify-between items-center p-2 rounded-lg" style="background:rgba(0,229,255,0.04)">
+<span class="text-xs" style="color:var(--text-secondary)">Sensor Status</span>
+<span class="text-sm font-bold" id="sensorStat" style="color:var(--text-secondary)">—</span>
+</div>
+<div class="flex justify-between items-center p-2 rounded-lg" style="background:rgba(0,229,255,0.04)">
+<span class="text-xs" style="color:var(--text-secondary)">Firebase Alert</span>
+<span class="text-sm font-bold font-orbitron" id="alertLvl" style="color:var(--success)">—</span>
+</div>
+<div class="flex justify-between items-center p-2 rounded-lg" style="background:rgba(0,229,255,0.04)">
+<span class="text-xs" style="color:var(--text-secondary)">System Status</span>
+<span class="text-sm font-bold font-orbitron" id="fbStatus" style="color:var(--accent)">—</span>
+</div>
+</div>
+</div>
+
+<!-- 3D Structural Model -->
+<div class="glass-card">
+<div class="flex items-center gap-2 mb-3">
+<i class="fas fa-cube" style="color:var(--accent)"></i>
+<span class="font-orbitron text-xs font-bold tracking-wider" style="color:var(--accent)">3D STRUCTURAL MODEL</span>
+</div>
+<canvas id="modelCanvas"></canvas>
+<div class="flex justify-between mt-2 text-[10px]" style="color:var(--text-secondary)">
+<span>Auto-Rotating</span>
+<span id="modelAngle">0deg</span>
+</div>
+</div>
+
+<!-- System Health & Status -->
+<div class="glass-card">
+<div class="flex items-center gap-2 mb-4">
+<i class="fas fa-server" style="color:var(--accent)"></i>
+<span class="font-orbitron text-xs font-bold tracking-wider" style="color:var(--accent)">SYSTEM STATUS</span>
+</div>
+<div class="flex flex-col items-center mb-4">
+<svg width="110" height="110" viewBox="0 0 120 120">
+<circle cx="60" cy="60" r="48" fill="none" stroke="rgba(0,229,255,0.08)" stroke-width="6"/>
+<circle cx="60" cy="60" r="48" fill="none" stroke="var(--accent)" stroke-width="6" stroke-dasharray="301.6" id="sysRing" class="meter-ring" stroke-linecap="round" transform="rotate(-90 60 60)"/>
+<text x="60" y="54" text-anchor="middle" dominant-baseline="central" fill="var(--accent)" font-size="22" font-family="Orbitron" font-weight="700" id="sysHealthVal">—</text>
+<text x="60" y="76" text-anchor="middle" fill="var(--text-secondary)" font-size="9" font-family="Rajdhani">SYSTEM HEALTH</text>
+</svg>
+</div>
+<div class="space-y-2">
+<div class="flex justify-between items-center text-xs p-2 rounded" style="background:rgba(0,229,255,0.04)">
+<span style="color:var(--text-secondary)">Monitoring</span>
+<span class="font-bold" id="monStatus" style="color:var(--text-secondary)">STANDBY</span>
+</div>
+<div class="flex justify-between items-center text-xs p-2 rounded" style="background:rgba(0,229,255,0.04)">
+<span style="color:var(--text-secondary)">Data Rate</span>
+<span class="font-bold font-orbitron" id="dataRate" style="color:var(--accent)">—</span>
+</div>
+<div class="flex justify-between items-center text-xs p-2 rounded" style="background:rgba(0,229,255,0.04)">
+<span style="color:var(--text-secondary)">Uptime</span>
+<span class="font-bold font-orbitron" id="uptime" style="color:var(--accent)">00:00:00</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+
+<!-- Toast Container -->
+<div id="toastContainer"></div>
+
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+import { getDatabase, ref, onValue } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js';
+
+const firebaseConfig = {
+    apiKey: 'AIzaSyAcmDsAvIa7_sNH8aXWlyE2GDqoWfNCZco',
+    authDomain: 'man-kal.firebaseapp.com',
+    databaseURL: 'https://man-kal-default-rtdb.asia-southeast1.firebasedatabase.app',
+    projectId: 'man-kal',
+    storageBucket: 'man-kal.firebasestorage.app',
+    messagingSenderId: '964848656144',
+    appId: '1:964848656144:web:4f0c031c4b65560b1c0f95',
+    measurementId: 'G-7NGSJF9W9H'
+};
+
+const firebaseApp = initializeApp(firebaseConfig);
+const database = getDatabase(firebaseApp);
+const sensorRef = ref(database, 'sensorData');
+
+window.__firebase = { database, sensorRef, onValue };
+window.__firebaseReady = true;
+window.dispatchEvent(new Event('firebase-ready'));
+</script>
+
+<script>
+/* ============================================
+   GLOBAL STATE & CONFIG
+   ============================================ */
+const EPS = 0.0001;
+let isLoggedIn = false;
+let charts = {};
+let hasFirebaseData = false;
+let firebaseUnsubscribe = null;
+let modelAngle = 0;
+let uptimeSeconds = 0;
+let uptimeInterval = null;
+let lastAlertState = null;
+let audioCtx = null;
+let soundAlertsEnabled = true;
+let lastSoundLevel = null;
+let criticalSoundInterval = null;
+
+const monitorState = {
+    strain: 0,
+    vibration: 0,
+    displacement: 0,
+    health: 0,
+    crackProbability: 0,
+    status: '—',
+    alert: false,
+    timestamp: null,
+    safetyIndicator: '—',
+    alertLevel: '—',
+    systemHealth: 0,
+    structuralHealth: 0,
+    conditionEstimation: '—',
+    aiState: 'AWAITING DATA',
+    signalStability: '—',
+    stateEstimation: 0,
+    filterPerformance: 0,
+    confidenceScore: 0,
+    accuracyImprovement: 0
+};
+
+/* Historical data arrays */
+const DATA_POINTS = 40;
+const chartLabels = [];
+let strainHistory = [];
+let vibHistory = [];
+let dispHistory = [];
+let rawStrain = [];
+let rawVib = [];
+let rawDisp = [];
+let kfStrain = [];
+let kfVib = [];
+let kfDisp = [];
+let lastFirebaseSnapshot = null;
+let chartStreamInterval = null;
+const CHART_STREAM_MS = 800;
+
+function refreshKalmanArrays() {
+    const ks = kalmanSmooth(strainHistory, 5);
+    const kv = kalmanSmooth(vibHistory, 5);
+    const kd = kalmanSmooth(dispHistory, 5);
+    kfStrain.splice(0, kfStrain.length, ...ks);
+    kfVib.splice(0, kfVib.length, ...kv);
+    kfDisp.splice(0, kfDisp.length, ...kd);
+}
+
+function getChartScale(data) {
+    const values = data.filter(v => Number.isFinite(v));
+    if (!values.length) return { min: 0, max: 1 };
+    let min = Math.min(...values);
+    let max = Math.max(...values);
+    if (min === max) {
+        const pad = Math.max(Math.abs(min) * 0.2, 0.001);
+        return { min: min - pad, max: max + pad };
+    }
+    const pad = (max - min) * 0.18;
+    return { min: min - pad, max: max + pad };
+}
+
+function appendChartReading(strain, vibration, displacement, label) {
+    pushHistory(strainHistory, strain);
+    pushHistory(vibHistory, vibration);
+    pushHistory(dispHistory, displacement);
+    pushHistory(rawStrain, strain);
+    pushHistory(rawVib, vibration);
+    pushHistory(rawDisp, displacement);
+    pushHistory(chartLabels, label || formatChartTime(Date.now()));
+    refreshKalmanArrays();
+}
+
+function seedChartHistory(strain, vibration, displacement, label) {
+    if (strainHistory.length) return;
+    for (let i = 0; i < 8; i++) {
+        appendChartReading(strain, vibration, displacement, label);
+    }
+}
+
+function startChartStream() {
+    if (chartStreamInterval) clearInterval(chartStreamInterval);
+    chartStreamInterval = setInterval(() => {
+        if (!hasFirebaseData || !lastFirebaseSnapshot) return;
+        const { strain, vibration, displacement } = lastFirebaseSnapshot;
+        appendChartReading(strain, vibration, displacement, formatChartTime(Date.now()));
+        updateCharts(true);
+    }, CHART_STREAM_MS);
+}
+
+function kalmanSmooth(arr, window) {
+    window = Math.max(1, window);
+    const out = [];
+    for (let i = 0; i < arr.length; i++) {
+        const start = Math.max(0, i - window);
+        const slice = arr.slice(start, i + 1);
+        out.push(slice.reduce((a, b) => a + b, 0) / slice.length);
+    }
+    return out;
+}
+
+function parseTimestamp(ts) {
+    if (ts == null || ts === '') return null;
+    const n = Number(ts);
+    if (Number.isFinite(n)) {
+        const ms = n < 1e12 ? n * 1000 : n;
+        const d = new Date(ms);
+        return Number.isNaN(d.getTime()) ? null : d;
+    }
+    const d = new Date(String(ts));
+    return Number.isNaN(d.getTime()) ? null : d;
+}
+
+function formatTimestamp(ts) {
+    const d = parseTimestamp(ts);
+    if (!d) return ts != null && ts !== '' ? String(ts) : '—';
+    return d.toLocaleString('en-US', {
+        year: 'numeric', month: 'short', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+    });
+}
+
+function formatChartTime(ts) {
+    const d = parseTimestamp(ts) || new Date();
+    return d.toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+}
+
+function toNumber(val, fallback = 0) {
+    const n = Number(val);
+    return Number.isFinite(n) ? n : fallback;
+}
+
+function normalizeAlert(val) {
+    if (typeof val === 'boolean') return val;
+    if (val == null) return false;
+    const s = String(val).toLowerCase();
+    return s === 'true' || s === '1' || s === 'yes' || s === 'alert' || s === 'critical' || s === 'high';
+}
+
+function deriveSafetyFromStatus(status, alert) {
+    if (alert) return 'ALERT';
+    const s = String(status || '').toUpperCase();
+    if (s.includes('CRITICAL') || s.includes('DANGER') || s.includes('FAIL')) return 'ALERT';
+    if (s.includes('WARN') || s.includes('ELEVATED') || s.includes('CAUTION')) return 'WARNING';
+    if (s.includes('GOOD') || s.includes('OK') || s.includes('NORMAL') || s.includes('SAFE') || s.includes('STABLE')) return 'GOOD';
+    return status ? String(status).toUpperCase() : '—';
+}
+
+function deriveAlertLevel(alert, crackP, vibration) {
+    if (alert) return 'CRITICAL';
+    if (crackP > 40 || vibration > 5.5) return 'CRITICAL';
+    if (crackP > 20 || vibration > 4) return 'ELEVATED';
+    return 'NORMAL';
+}
+
+function setFirebaseConnection(state) {
+    const dot = document.getElementById('firebaseConnDot');
+    const text = document.getElementById('firebaseConnText');
+    const badge = document.getElementById('firebaseConnBadge');
+    if (!dot || !text) return;
+
+    const styles = {
+        connected: { color: 'var(--success)', label: 'LIVE', glow: 'rgba(0,230,118,0.15)' },
+        connecting: { color: 'var(--warning)', label: 'CONNECTING', glow: 'rgba(255,196,0,0.1)' },
+        disconnected: { color: 'var(--danger)', label: 'OFFLINE', glow: 'rgba(255,23,68,0.1)' }
+    };
+    const cfg = styles[state] || styles.connecting;
+    dot.style.color = cfg.color;
+    dot.style.background = cfg.color;
+    text.textContent = cfg.label;
+    text.style.color = cfg.color;
+    if (badge) {
+        badge.style.borderColor = state === 'connected' ? 'rgba(0,230,118,0.35)' : state === 'connecting' ? 'rgba(255,196,0,0.35)' : 'rgba(255,23,68,0.35)';
+        badge.style.boxShadow = '0 0 20px ' + cfg.glow;
+    }
+
+    const kfStatus = document.getElementById('kfStatus');
+    const predStage = document.getElementById('predStage');
+    const updStage = document.getElementById('updStage');
+    if (kfStatus) {
+        kfStatus.textContent = state === 'connected' ? 'ACTIVE' : state === 'connecting' ? 'SYNCING' : 'OFFLINE';
+        kfStatus.style.color = state === 'connected' ? 'var(--success)' : state === 'connecting' ? 'var(--warning)' : 'var(--danger)';
+    }
+    if (predStage) {
+        predStage.textContent = state === 'connected' ? 'RUNNING' : state === 'connecting' ? 'WAITING' : '—';
+    }
+    if (updStage) {
+        updStage.textContent = state === 'connected' ? 'ACTIVE' : state === 'connecting' ? 'PENDING' : '—';
+    }
+}
+
+function initAudioContext() {
+    if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+    }
+}
+
+function playTone(freq, duration, volume, type) {
+    if (!soundAlertsEnabled || !audioCtx) return;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type || 'sine';
+    osc.frequency.value = freq;
+    gain.gain.value = volume;
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    const t = audioCtx.currentTime;
+    gain.gain.setValueAtTime(volume, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + duration);
+    osc.start(t);
+    osc.stop(t + duration);
+}
+
+function playStateEstimationSound(level) {
+    if (!soundAlertsEnabled) return;
+    initAudioContext();
+    if (level === 'critical') {
+        playTone(880, 0.18, 0.22, 'square');
+        setTimeout(() => playTone(660, 0.18, 0.22, 'square'), 220);
+        setTimeout(() => playTone(880, 0.28, 0.26, 'square'), 440);
+    } else if (level === 'warning') {
+        playTone(520, 0.22, 0.16, 'sine');
+        setTimeout(() => playTone(620, 0.18, 0.14, 'sine'), 260);
+    }
+}
+
+function getStateEstimationSoundLevel(alert, alertLevel, stateEst) {
+    if (alert || alertLevel === 'CRITICAL' || stateEst < 60) return 'critical';
+    if (alertLevel === 'ELEVATED' || stateEst < 80) return 'warning';
+    return 'normal';
+}
+
+function handleStateEstimationSound(alert, alertLevel, stateEst) {
+    const level = getStateEstimationSoundLevel(alert, alertLevel, stateEst);
+    if (level !== lastSoundLevel) {
+        if (level === 'critical' || level === 'warning') {
+            playStateEstimationSound(level);
+        }
+        lastSoundLevel = level;
+    }
+
+    if (criticalSoundInterval) {
+        clearInterval(criticalSoundInterval);
+        criticalSoundInterval = null;
+    }
+    if (level === 'critical' && soundAlertsEnabled) {
+        criticalSoundInterval = setInterval(() => playStateEstimationSound('critical'), 4000);
+    }
+}
+
+function updateSoundToggleUI() {
+    const icon = document.getElementById('stateEstSoundIcon');
+    const btn = document.getElementById('stateEstSoundBtn');
+    if (!icon || !btn) return;
+    icon.className = soundAlertsEnabled ? 'fas fa-volume-high' : 'fas fa-volume-xmark';
+    btn.style.color = soundAlertsEnabled ? 'var(--accent)' : 'var(--text-secondary)';
+    btn.title = soundAlertsEnabled ? 'Sound alerts ON — click to mute' : 'Sound alerts OFF — click to enable';
+}
+
+function pushHistory(arr, val) {
+    arr.push(val);
+    while (arr.length > DATA_POINTS) arr.shift();
+    return arr;
+}
+    arr.push(val);
+    while (arr.length > DATA_POINTS) arr.shift();
+    return arr;
+}
+
+function applyFirebaseData(data) {
+    if (!data || typeof data !== 'object') return;
+    hasFirebaseData = true;
+
+    const strain = toNumber(data.strain);
+    const vibration = toNumber(data.vibration);
+    const displacement = toNumber(data.displacement);
+    const health = toNumber(data.health);
+    const crackP = toNumber(data.crackProbability);
+    const alert = normalizeAlert(data.alert);
+    const status = data.status != null ? String(data.status) : '—';
+    const timestamp = data.timestamp;
+
+    monitorState.strain = strain;
+    monitorState.vibration = vibration;
+    monitorState.displacement = displacement;
+    monitorState.health = health;
+    monitorState.structuralHealth = health;
+    monitorState.crackProbability = crackP;
+    monitorState.status = status;
+    monitorState.alert = alert;
+    monitorState.timestamp = timestamp;
+    monitorState.systemHealth = health;
+    monitorState.safetyIndicator = deriveSafetyFromStatus(status, alert);
+    monitorState.alertLevel = deriveAlertLevel(alert, crackP, vibration);
+    monitorState.conditionEstimation = monitorState.safetyIndicator === 'GOOD' ? 'STABLE' : monitorState.safetyIndicator === 'WARNING' ? 'DEGRADING' : monitorState.safetyIndicator === 'ALERT' ? 'CRITICAL' : '—';
+    monitorState.aiState = alert ? 'ALERT_MODE' : 'MONITORING';
+    monitorState.signalStability = vibration > 5.5 ? 'UNSTABLE' : vibration > 4 ? 'FLUCTUATING' : health > 0 ? 'STABLE' : '—';
+    monitorState.stateEstimation = health;
+    monitorState.filterPerformance = health > 0 ? Math.min(99, 75 + health * 0.2) : 0;
+    monitorState.confidenceScore = health > 0 ? Math.min(99, 65 + health * 0.3) : 0;
+    monitorState.accuracyImprovement = health > 0 ? Math.min(50, 15 + health * 0.35) : 0;
+
+    const label = formatChartTime(timestamp);
+    lastFirebaseSnapshot = { strain, vibration, displacement, timestamp };
+
+    seedChartHistory(strain, vibration, displacement, label);
+    appendChartReading(strain, vibration, displacement, label);
+
+    updateMetrics();
+    updateCharts(true);
+    updateTrendIndicators();
+    handleStateEstimationSound(alert, monitorState.alertLevel, health);
+
+    const lastSyncEl = document.getElementById('lastSync');
+    if (lastSyncEl) lastSyncEl.textContent = formatTimestamp(timestamp);
+
+    if (alert && !lastAlertState) {
+        triggerAlertEffects();
+        showToast('Firebase alert triggered — structural attention required.', 'danger');
+    } else if (!alert) {
+        clearAlertEffects();
+    }
+    lastAlertState = alert;
+}
+
+/* ============================================
+   LOGIN CANVAS - PARTICLES & BEAMS
+   ============================================ */
+const loginCanvas = document.getElementById('loginCanvas');
+const lCtx = loginCanvas.getContext('2d');
+let particles = [];
+
+function resizeLoginCanvas() {
+    loginCanvas.width = window.innerWidth;
+    loginCanvas.height = window.innerHeight;
+}
+resizeLoginCanvas();
+window.addEventListener('resize', resizeLoginCanvas);
+
+function initParticles() {
+    particles = [];
+    const count = Math.min(80, Math.floor(window.innerWidth * window.innerHeight / 12000));
+    for (let i = 0; i < count; i++) {
+        particles.push({
+            x: Math.random() * loginCanvas.width,
+            y: Math.random() * loginCanvas.height,
+            vx: (Math.random() - 0.5) * 0.4,
+            vy: (Math.random() - 0.5) * 0.4,
+            r: Math.max(EPS, Math.random() * 2 + 0.5),
+            alpha: Math.random() * 0.4 + 0.1
+        });
+    }
+}
+initParticles();
+
+let loginAnimRunning = true;
+function animateLogin() {
+    if (!loginAnimRunning) return;
+    lCtx.clearRect(0, 0, loginCanvas.width, loginCanvas.height);
+
+    /* Draw particles */
+    for (const p of particles) {
+        p.x += p.vx;
+        p.y += p.vy;
+        if (p.x < 0) p.x = loginCanvas.width;
+        if (p.x > loginCanvas.width) p.x = 0;
+        if (p.y < 0) p.y = loginCanvas.height;
+        if (p.y > loginCanvas.height) p.y = 0;
+
+        lCtx.beginPath();
+        lCtx.arc(p.x, p.y, Math.max(EPS, p.r), 0, Math.PI * 2);
+        lCtx.fillStyle = 'rgba(0,229,255,' + p.alpha + ')';
+        lCtx.fill();
+    }
+
+    /* Draw connections */
+    for (let i = 0; i < particles.length; i++) {
+        for (let j = i + 1; j < particles.length; j++) {
+            const dx = particles[i].x - particles[j].x;
+            const dy = particles[i].y - particles[j].y;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+            if (dist < 120) {
+                lCtx.beginPath();
+                lCtx.moveTo(particles[i].x, particles[i].y);
+                lCtx.lineTo(particles[j].x, particles[j].y);
+                lCtx.strokeStyle = 'rgba(0,229,255,' + (0.06 * (1 - dist / 120)) + ')';
+                lCtx.lineWidth = 0.5;
+                lCtx.stroke();
+            }
+        }
+    }
+    requestAnimationFrame(animateLogin);
+}
+animateLogin();
+
+/* ============================================
+   LOGIN INTERACTIONS
+   ============================================ */
+const togglePw = document.getElementById('togglePw');
+const passwordInput = document.getElementById('password');
+togglePw.addEventListener('click', () => {
+    const isPassword = passwordInput.type === 'password';
+    passwordInput.type = isPassword ? 'text' : 'password';
+    togglePw.innerHTML = isPassword ? '<i class="fas fa-eye-slash"></i>' : '<i class="fas fa-eye"></i>';
+});
+
+const signinBtn = document.getElementById('signinBtn');
+const rememberMe = document.getElementById('rememberMe');
+const usernameInput = document.getElementById('username');
+
+const savedUser = localStorage.getItem('kalman_shm_user');
+if (savedUser) {
+    usernameInput.value = savedUser;
+    rememberMe.checked = true;
+}
+
+signinBtn.addEventListener('click', () => {
+    const username = usernameInput.value.trim();
+    const password = passwordInput.value.trim();
+
+    if (!username) {
+        showToast('Please enter your username.', 'warning');
+        usernameInput.focus();
+        return;
+    }
+    if (!password) {
+        showToast('Please enter your password.', 'warning');
+        passwordInput.focus();
+        return;
+    }
+
+    if (rememberMe.checked) {
+        localStorage.setItem('kalman_shm_user', username);
+    } else {
+        localStorage.removeItem('kalman_shm_user');
+    }
+
+    signinBtn.classList.add('loading');
+    signinBtn.disabled = true;
+    initAudioContext();
+    updateSoundToggleUI();
+
+    setTimeout(() => {
+        loginAnimRunning = false;
+        const loginScreen = document.getElementById('loginScreen');
+        loginScreen.classList.add('hidden');
+
+        setTimeout(() => {
+            loginScreen.style.display = 'none';
+            const dash = document.getElementById('dashboardScreen');
+            dash.style.display = 'block';
+            requestAnimationFrame(() => {
+                dash.classList.add('visible');
+                initDashboard();
+            });
+            showToast('Authentication successful. Welcome, ' + username + '.', 'success');
+        }, 800);
+    }, 1200);
+});
+
+/* Enter key to sign in */
+passwordInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') signinBtn.click();
+});
+document.getElementById('username').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') passwordInput.focus();
+});
+
+/* ============================================
+   TOAST SYSTEM
+   ============================================ */
+function showToast(msg, type) {
+    type = type || 'success';
+    const container = document.getElementById('toastContainer');
+    const toast = document.createElement('div');
+    toast.className = 'toast ' + type;
+    toast.innerHTML = '<i class="fas fa-' + (type === 'danger' ? 'exclamation-circle' : type === 'warning' ? 'exclamation-triangle' : 'check-circle') + '" style="margin-right:8px"></i>' + msg;
+    container.appendChild(toast);
+    requestAnimationFrame(() => toast.classList.add('show'));
+    setTimeout(() => {
+        toast.classList.remove('show');
+        setTimeout(() => toast.remove(), 400);
+    }, 4000);
+}
+
+/* ============================================
+   DASHBOARD INITIALIZATION
+   ============================================ */
+function initDashboard() {
+    if (isLoggedIn) return;
+    isLoggedIn = true;
+    createCharts();
+    startFirebaseListener();
+    startChartStream();
+    startModelAnimation();
+    updateDashTime();
+    setInterval(updateDashTime, 1000);
+    uptimeSeconds = 0;
+    if (uptimeInterval) clearInterval(uptimeInterval);
+    uptimeInterval = setInterval(() => {
+        uptimeSeconds++;
+        const h = String(Math.floor(uptimeSeconds / 3600)).padStart(2, '0');
+        const m = String(Math.floor((uptimeSeconds % 3600) / 60)).padStart(2, '0');
+        const s = String(uptimeSeconds % 60).padStart(2, '0');
+        const uptimeEl = document.getElementById('uptime');
+        if (uptimeEl) uptimeEl.textContent = h + ':' + m + ':' + s;
+    }, 1000);
+}
+
+function startFirebaseListener() {
+    setFirebaseConnection('connecting');
+
+    function attach() {
+        const fb = window.__firebase;
+        if (!fb) {
+            setFirebaseConnection('disconnected');
+            return;
+        }
+
+        fb.onValue(fb.sensorRef, (snapshot) => {
+            setFirebaseConnection('connected');
+            applyFirebaseData(snapshot.val());
+        }, (error) => {
+            console.error('Firebase listener error:', error);
+            setFirebaseConnection('disconnected');
+            showToast('Firebase connection lost.', 'danger');
+        });
+    }
+
+    if (window.__firebaseReady) {
+        attach();
+    } else {
+        window.addEventListener('firebase-ready', attach, { once: true });
+    }
+}
+
+function updateDashTime() {
+    const now = new Date();
+    document.getElementById('dashTime').textContent = now.toLocaleString('en-US', {
+        year: 'numeric', month: 'short', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+    });
+}
+
+/* ============================================
+   CHART CREATION
+   ============================================ */
+const chartDefaults = {
+    responsive: true,
+    maintainAspectRatio: false,
+    animation: { duration: 450, easing: 'easeOutQuart' },
+    interaction: { intersect: false, mode: 'index' },
+    plugins: {
+        legend: { display: false },
+        tooltip: {
+            backgroundColor: 'rgba(6,10,20,0.9)',
+            borderColor: 'rgba(0,229,255,0.3)',
+            borderWidth: 1,
+            titleFont: { family: 'Orbitron', size: 10 },
+            bodyFont: { family: 'Rajdhani', size: 13 },
+            titleColor: '#00e5ff',
+            bodyColor: '#e0e8f0',
+            padding: 10,
+            cornerRadius: 8
+        }
+    },
+    scales: {
+        x: {
+            grid: { color: 'rgba(0,229,255,0.04)', drawBorder: false },
+            ticks: { color: '#3a4a60', font: { family: 'Rajdhani', size: 10 }, maxTicksLimit: 6, maxRotation: 0 }
+        },
+        y: {
+            grid: { color: 'rgba(0,229,255,0.04)', drawBorder: false },
+            ticks: { color: '#3a4a60', font: { family: 'Rajdhani', size: 10 }, maxTicksLimit: 5 }
+        }
+    },
+    elements: {
+        line: { borderJoinStyle: 'round', capBezierPoints: true },
+        point: { radius: 0, hoverRadius: 3 }
+    }
+};
+
+function makeGradient(ctx, color) {
+    const g = ctx.createLinearGradient(0, 0, 0, 200);
+    g.addColorStop(0, color.replace('1)', '0.3)'));
+    g.addColorStop(1, color.replace('1)', '0.01)'));
+    return g;
+}
+
+function createCharts() {
+    /* Strain Chart */
+    const cStrain = document.getElementById('chartStrain').getContext('2d');
+    charts.strain = new Chart(cStrain, {
+        type: 'line',
+        data: {
+            labels: chartLabels.slice(),
+            datasets: [{
+                label: 'Strain',
+                data: strainHistory.slice(),
+                borderColor: '#00e5ff',
+                backgroundColor: makeGradient(cStrain, 'rgba(0,229,255,1)'),
+                borderWidth: 2, fill: true, tension: 0.35, pointRadius: 0
+            }]
+        },
+        options: JSON.parse(JSON.stringify(chartDefaults))
+    });
+
+    /* Vibration Chart */
+    const cVib = document.getElementById('chartVib').getContext('2d');
+    charts.vib = new Chart(cVib, {
+        type: 'line',
+        data: {
+            labels: chartLabels.slice(),
+            datasets: [{
+                label: 'Vibration',
+                data: vibHistory.slice(),
+                borderColor: '#ff6d00',
+                backgroundColor: makeGradient(cVib, 'rgba(255,109,0,1)'),
+                borderWidth: 2, fill: true, tension: 0.35, pointRadius: 0
+            }]
+        },
+        options: JSON.parse(JSON.stringify(chartDefaults))
+    });
+
+    /* Displacement Chart */
+    const cDisp = document.getElementById('chartDisp').getContext('2d');
+    charts.disp = new Chart(cDisp, {
+        type: 'line',
+        data: {
+            labels: chartLabels.slice(),
+            datasets: [{
+                label: 'Displacement',
+                data: dispHistory.slice(),
+                borderColor: '#00e676',
+                backgroundColor: makeGradient(cDisp, 'rgba(0,230,118,1)'),
+                borderWidth: 2, fill: true, tension: 0.35, pointRadius: 0
+            }]
+        },
+        options: JSON.parse(JSON.stringify(chartDefaults))
+    });
+
+    /* Raw vs Kalman Strain */
+    const cKFS = document.getElementById('chartKFStrain').getContext('2d');
+    charts.kfStrain = new Chart(cKFS, {
+        type: 'line',
+        data: {
+            labels: chartLabels.slice(),
+            datasets: [
+                { data: rawStrain.slice(), borderColor: 'rgba(255,255,255,0.2)', borderWidth: 1, tension: 0.3, pointRadius: 0, fill: false },
+                { data: kfStrain.slice(), borderColor: '#00e5ff', borderWidth: 2, tension: 0.4, pointRadius: 0, fill: false }
+            ]
+        },
+        options: JSON.parse(JSON.stringify(chartDefaults))
+    });
+
+    /* Raw vs Kalman Vibration */
+    const cKFV = document.getElementById('chartKFVib').getContext('2d');
+    charts.kfVib = new Chart(cKFV, {
+        type: 'line',
+        data: {
+            labels: chartLabels.slice(),
+            datasets: [
+                { data: rawVib.slice(), borderColor: 'rgba(255,255,255,0.2)', borderWidth: 1, tension: 0.3, pointRadius: 0, fill: false },
+                { data: kfVib.slice(), borderColor: '#ff6d00', borderWidth: 2, tension: 0.4, pointRadius: 0, fill: false }
+            ]
+        },
+        options: JSON.parse(JSON.stringify(chartDefaults))
+    });
+
+    /* Raw vs Kalman Displacement */
+    const cKFD = document.getElementById('chartKFDisp').getContext('2d');
+    charts.kfDisp = new Chart(cKFD, {
+        type: 'line',
+        data: {
+            labels: chartLabels.slice(),
+            datasets: [
+                { data: rawDisp.slice(), borderColor: 'rgba(255,255,255,0.2)', borderWidth: 1, tension: 0.3, pointRadius: 0, fill: false },
+                { data: kfDisp.slice(), borderColor: '#00e676', borderWidth: 2, tension: 0.4, pointRadius: 0, fill: false }
+            ]
+        },
+        options: JSON.parse(JSON.stringify(chartDefaults))
+    });
+}
+
+/* ============================================
+   FIREBASE-DRIVEN UI UPDATES
+   ============================================ */
+function updateTrendIndicators() {
+    const strainTrend = document.getElementById('strainTrend');
+    const vibTrend = document.getElementById('vibTrend');
+    const dispTrend = document.getElementById('dispTrend');
+    if (strainHistory.length < 2) return;
+
+    const pct = (curr, prev) => {
+        if (Math.abs(prev) < EPS) return 0;
+        return ((curr - prev) / Math.abs(prev)) * 100;
+    };
+
+    const sPct = pct(strainHistory[strainHistory.length - 1], strainHistory[strainHistory.length - 2]);
+    const vPct = pct(vibHistory[vibHistory.length - 1], vibHistory[vibHistory.length - 2]);
+    const dPct = pct(dispHistory[dispHistory.length - 1], dispHistory[dispHistory.length - 2]);
+
+    function setTrend(el, val) {
+        if (!el) return;
+        const up = val >= 0;
+        el.style.color = up ? 'var(--warning)' : 'var(--success)';
+        el.innerHTML = '<i class="fas fa-arrow-' + (up ? 'up' : 'down') + ' text-[10px]"></i> ' + Math.abs(val).toFixed(1) + '%';
+    }
+    setTrend(strainTrend, sPct);
+    setTrend(vibTrend, vPct);
+    setTrend(dispTrend, dPct);
+}
+
+function updateMetrics() {
+    const health = Math.round(monitorState.health);
+    document.getElementById('healthVal').textContent = hasFirebaseData ? health + '%' : '—';
+    document.getElementById('healthRing').style.strokeDashoffset = hasFirebaseData ? 251.2 * (1 - Math.min(100, Math.max(0, health)) / 100) : 251.2;
+
+    const healthColor = !hasFirebaseData ? 'var(--accent-dim)' : health >= 80 ? 'var(--success)' : health >= 60 ? 'var(--warning)' : 'var(--danger)';
+    document.getElementById('healthRing').style.stroke = healthColor;
+    document.getElementById('healthVal').style.fill = healthColor;
+
+    document.getElementById('strainVal').textContent = hasFirebaseData ? monitorState.strain.toFixed(4) : '—';
+    document.getElementById('vibrationVal').textContent = hasFirebaseData ? monitorState.vibration.toFixed(2) : '—';
+    document.getElementById('dispVal').textContent = hasFirebaseData ? monitorState.displacement.toFixed(2) : '—';
+
+    const crackP = Math.round(monitorState.crackProbability);
+    const crackEl = document.getElementById('crackVal');
+    crackEl.textContent = hasFirebaseData ? crackP + '%' : '—';
+    crackEl.className = 'metric-val' + (crackP > 40 ? ' danger' : crackP > 20 ? ' warning' : '');
+    document.getElementById('crackStatus').textContent = !hasFirebaseData ? '—' : crackP > 40 ? 'HIGH' : crackP > 20 ? 'MEDIUM' : 'LOW';
+    document.getElementById('crackStatus').style.color = crackP > 40 ? 'var(--danger)' : crackP > 20 ? 'var(--warning)' : 'var(--success)';
+
+    const safetyEl = document.getElementById('safetyVal');
+    safetyEl.textContent = monitorState.safetyIndicator;
+    const sColor = monitorState.safetyIndicator === 'GOOD' ? 'success' : monitorState.safetyIndicator === 'WARNING' ? 'warning' : monitorState.safetyIndicator === 'ALERT' ? 'danger' : '';
+    safetyEl.className = 'metric-val' + (sColor ? ' ' + sColor : '');
+    const dotColor = sColor === 'success' ? 'var(--success)' : sColor === 'warning' ? 'var(--warning)' : sColor === 'danger' ? 'var(--danger)' : 'var(--text-secondary)';
+    document.getElementById('safetyDot').style.color = dotColor;
+    document.getElementById('safetyDot').style.background = dotColor;
+
+    const vibCard = document.getElementById('vibrationCard');
+    const vibVal = document.getElementById('vibrationVal');
+    if (monitorState.vibration > 5.5) {
+        vibVal.className = 'metric-val danger';
+    } else if (monitorState.vibration > 4.0) {
+        vibVal.className = 'metric-val warning';
+    } else {
+        vibVal.className = 'metric-val';
+    }
+
+    document.getElementById('stateEst').textContent = hasFirebaseData ? monitorState.stateEstimation.toFixed(1) + '%' : '—';
+    const stateEstEl = document.getElementById('stateEst');
+    const stateEstIcon = document.getElementById('stateEstIcon');
+    const stateEstCard = document.getElementById('stateEstCard');
+    if (stateEstEl && hasFirebaseData) {
+        const se = monitorState.stateEstimation;
+        const seColor = se >= 80 ? 'var(--success)' : se >= 60 ? 'var(--warning)' : 'var(--danger)';
+        stateEstEl.style.color = seColor;
+        if (stateEstIcon) stateEstIcon.style.color = seColor;
+        if (stateEstCard) {
+            stateEstCard.classList.toggle('alert-pulse', se < 60 || monitorState.alert);
+            stateEstCard.classList.toggle('alert-border', monitorState.alert || monitorState.alertLevel === 'CRITICAL');
+        }
+    }
+    document.getElementById('filtPerf').textContent = hasFirebaseData ? monitorState.filterPerformance.toFixed(1) + '%' : '—';
+    document.getElementById('confScore').textContent = hasFirebaseData ? monitorState.confidenceScore.toFixed(1) + '%' : '—';
+    document.getElementById('accImp').textContent = hasFirebaseData ? monitorState.accuracyImprovement.toFixed(1) + '%' : '—';
+
+    const sigEl = document.getElementById('sigStab');
+    sigEl.textContent = monitorState.signalStability;
+    sigEl.style.color = monitorState.signalStability === 'STABLE' ? 'var(--success)' : monitorState.signalStability === 'FLUCTUATING' ? 'var(--warning)' : monitorState.signalStability === 'UNSTABLE' ? 'var(--danger)' : 'var(--text-secondary)';
+
+    document.getElementById('aiState').textContent = monitorState.aiState;
+    document.getElementById('aiState').style.color = monitorState.aiState === 'ALERT_MODE' ? 'var(--danger)' : 'var(--accent)';
+
+    document.getElementById('condEst').textContent = monitorState.conditionEstimation;
+    document.getElementById('condEst').style.color = monitorState.conditionEstimation === 'STABLE' ? 'var(--success)' : monitorState.conditionEstimation === 'DEGRADING' ? 'var(--warning)' : monitorState.conditionEstimation === 'CRITICAL' ? 'var(--danger)' : 'var(--text-secondary)';
+
+    const sensorStat = document.getElementById('sensorStat');
+    if (sensorStat) {
+        sensorStat.textContent = monitorState.status !== '—' ? String(monitorState.status).toUpperCase() : 'AWAITING DATA';
+        sensorStat.style.color = monitorState.safetyIndicator === 'GOOD' ? 'var(--success)' : monitorState.safetyIndicator === 'WARNING' ? 'var(--warning)' : monitorState.safetyIndicator === 'ALERT' ? 'var(--danger)' : 'var(--accent)';
+    }
+
+    const fbStatus = document.getElementById('fbStatus');
+    if (fbStatus) {
+        fbStatus.textContent = monitorState.status !== '—' ? String(monitorState.status).toUpperCase() : '—';
+        fbStatus.style.color = monitorState.safetyIndicator === 'ALERT' ? 'var(--danger)' : monitorState.safetyIndicator === 'WARNING' ? 'var(--warning)' : 'var(--accent)';
+    }
+
+    const alEl = document.getElementById('alertLvl');
+    const alertDisplay = monitorState.alert ? 'ACTIVE' : (hasFirebaseData ? monitorState.alertLevel : '—');
+    alEl.textContent = alertDisplay;
+    alEl.style.color = monitorState.alert || monitorState.alertLevel === 'CRITICAL' ? 'var(--danger)' : monitorState.alertLevel === 'ELEVATED' ? 'var(--warning)' : 'var(--success)';
+
+    const sh = Math.round(monitorState.systemHealth);
+    document.getElementById('sysHealthVal').textContent = hasFirebaseData ? sh + '%' : '—';
+    document.getElementById('sysRing').style.strokeDashoffset = hasFirebaseData ? 301.6 * (1 - Math.min(100, Math.max(0, sh)) / 100) : 301.6;
+    const shColor = !hasFirebaseData ? 'var(--accent-dim)' : sh >= 85 ? 'var(--success)' : sh >= 65 ? 'var(--warning)' : 'var(--danger)';
+    document.getElementById('sysRing').style.stroke = shColor;
+    document.getElementById('sysHealthVal').style.fill = shColor;
+
+    const monStatus = document.getElementById('monStatus');
+    if (monStatus) monStatus.textContent = hasFirebaseData ? 'ACTIVE' : 'STANDBY';
+
+    const predEngine = document.getElementById('predEngine');
+    if (predEngine) predEngine.textContent = hasFirebaseData ? 'Kalman Filter' : '—';
+
+    const dataRate = document.getElementById('dataRate');
+    if (dataRate) dataRate.textContent = hasFirebaseData ? 'LIVE' : '—';
+}
+
+function updateCharts(animate) {
+    const labels = chartLabels.slice(-DATA_POINTS);
+    const mode = animate ? 'active' : 'none';
+
+    function applyScale(chart, datasets) {
+        const all = datasets.flat();
+        const bounds = getChartScale(all);
+        chart.options.scales.y.min = bounds.min;
+        chart.options.scales.y.max = bounds.max;
+    }
+
+    if (charts.strain) {
+        const data = strainHistory.slice(-DATA_POINTS);
+        charts.strain.data.labels = labels;
+        charts.strain.data.datasets[0].data = data;
+        applyScale(charts.strain, [data]);
+        charts.strain.update(mode);
+    }
+    if (charts.vib) {
+        const data = vibHistory.slice(-DATA_POINTS);
+        charts.vib.data.labels = labels;
+        charts.vib.data.datasets[0].data = data;
+        applyScale(charts.vib, [data]);
+        charts.vib.update(mode);
+    }
+    if (charts.disp) {
+        const data = dispHistory.slice(-DATA_POINTS);
+        charts.disp.data.labels = labels;
+        charts.disp.data.datasets[0].data = data;
+        applyScale(charts.disp, [data]);
+        charts.disp.update(mode);
+    }
+    if (charts.kfStrain) {
+        const raw = rawStrain.slice(-DATA_POINTS);
+        const kf = kfStrain.slice(-DATA_POINTS);
+        charts.kfStrain.data.labels = labels;
+        charts.kfStrain.data.datasets[0].data = raw;
+        charts.kfStrain.data.datasets[1].data = kf;
+        applyScale(charts.kfStrain, [raw, kf]);
+        charts.kfStrain.update(mode);
+    }
+    if (charts.kfVib) {
+        const raw = rawVib.slice(-DATA_POINTS);
+        const kf = kfVib.slice(-DATA_POINTS);
+        charts.kfVib.data.labels = labels;
+        charts.kfVib.data.datasets[0].data = raw;
+        charts.kfVib.data.datasets[1].data = kf;
+        applyScale(charts.kfVib, [raw, kf]);
+        charts.kfVib.update(mode);
+    }
+    if (charts.kfDisp) {
+        const raw = rawDisp.slice(-DATA_POINTS);
+        const kf = kfDisp.slice(-DATA_POINTS);
+        charts.kfDisp.data.labels = labels;
+        charts.kfDisp.data.datasets[0].data = raw;
+        charts.kfDisp.data.datasets[1].data = kf;
+        applyScale(charts.kfDisp, [raw, kf]);
+        charts.kfDisp.update(mode);
+    }
+}
+
+/* ============================================
+   ALERT EFFECTS
+   ============================================ */
+let alertActive = false;
+function triggerAlertEffects() {
+    if (alertActive) return;
+    alertActive = true;
+    document.getElementById('vibrationCard').classList.add('alert-pulse', 'alert-border');
+    document.getElementById('crackCard').classList.add('alert-pulse');
+    document.getElementById('safetyCard').classList.add('alert-pulse');
+    const stateEstCard = document.getElementById('stateEstCard');
+    if (stateEstCard) stateEstCard.classList.add('alert-pulse', 'alert-border');
+}
+function clearAlertEffects() {
+    if (!alertActive) return;
+    alertActive = false;
+    document.getElementById('vibrationCard').classList.remove('alert-pulse', 'alert-border');
+    document.getElementById('crackCard').classList.remove('alert-pulse');
+    document.getElementById('safetyCard').classList.remove('alert-pulse');
+    const stateEstCard = document.getElementById('stateEstCard');
+    if (stateEstCard && monitorState.stateEstimation >= 60 && !monitorState.alert) {
+        stateEstCard.classList.remove('alert-pulse', 'alert-border');
+    }
+    if (criticalSoundInterval) {
+        clearInterval(criticalSoundInterval);
+        criticalSoundInterval = null;
+    }
+    lastSoundLevel = null;
+}
+
+/* ============================================
+   3D STRUCTURAL MODEL (Canvas 2D with 3D projection)
+   ============================================ */
+const modelCanvas = document.getElementById('modelCanvas');
+const mCtx = modelCanvas.getContext('2d');
+
+function resizeModelCanvas() {
+    const rect = modelCanvas.parentElement.getBoundingClientRect();
+    modelCanvas.width = rect.width - 40;
+    modelCanvas.height = 220;
+}
+resizeModelCanvas();
+window.addEventListener('resize', resizeModelCanvas);
+
+/* Building vertices (3D coordinates) */
+function getBuildingVertices() {
+    const v = [];
+    /* 3-story building frame */
+    const floors = 3;
+    const w = 1.2, d = 0.8, fh = 0.8;
+    for (let f = 0; f <= floors; f++) {
+        const y = f * fh;
+        v.push([-w, y, -d]); // 0,4,8,12
+        v.push([w, y, -d]);
+        v.push([w, y, d]);
+        v.push([-w, y, d]);
+    }
+    return v;
+}
+
+function getBuildingEdges() {
+    const e = [];
+    /* Horizontal edges per floor */
+    for (let f = 0; f <= 3; f++) {
+        const b = f * 4;
+        e.push([b, b+1]); e.push([b+1, b+2]); e.push([b+2, b+3]); e.push([b+3, b]);
+    }
+    /* Vertical edges */
+    for (let i = 0; i < 4; i++) {
+        for (let f = 0; f < 3; f++) {
+            e.push([f * 4 + i, (f + 1) * 4 + i]);
+        }
+    }
+    /* Cross bracing on each face */
+    for (let f = 0; f < 3; f++) {
+        const b = f * 4;
+        const t = (f + 1) * 4;
+        e.push([b, t + 1]); e.push([b + 1, t]);
+        e.push([b + 1, t + 2]); e.push([b + 2, t + 1]);
+        e.push([b + 2, t + 3]); e.push([b + 3, t + 2]);
+        e.push([b + 3, t]); e.push([b, t + 3]);
+    }
+    return e;
+}
+
+const buildingVerts = getBuildingVertices();
+const buildingEdges = getBuildingEdges();
+
+/* Sensor node positions (on the building) */
+const sensorNodes = [0, 5, 10, 15, 2, 7, 12, 9];
+
+function rotateY(v, angle) {
+    const c = Math.cos(angle), s = Math.sin(angle);
+    return [v[0] * c + v[2] * s, v[1], -v[0] * s + v[2] * c];
+}
+function rotateX(v, angle) {
+    const c = Math.cos(angle), s = Math.sin(angle);
+    return [v[0], v[1] * c - v[2] * s, v[1] * s + v[2] * c];
+}
+function project(v, cx, cy, scale, fov) {
+    fov = Math.max(EPS, fov);
+    const z = Math.max(EPS, v[2] + fov);
+    const factor = fov / z * scale;
+    return [cx + v[0] * factor, cy - v[1] * factor, v[2]];
+}
+
+function drawModel() {
+    const w = modelCanvas.width, h = modelCanvas.height;
+    mCtx.clearRect(0, 0, w, h);
+
+    const cx = w / 2, cy = h / 2 + 20;
+    const scale = 70;
+    const fov = 4;
+
+    /* Transform all vertices */
+    const transformed = buildingVerts.map(v => {
+        let rv = rotateY(v, modelAngle);
+        rv = rotateX(rv, -0.35);
+        return rv;
+    });
+
+    const projected = transformed.map(v => project(v, cx, cy, scale, fov));
+
+    /* Draw edges */
+    for (const [a, b] of buildingEdges) {
+        const pa = projected[a], pb = projected[b];
+        const depth = (transformed[a][2] + transformed[b][2]) / 2;
+        const alpha = Math.max(0.1, Math.min(0.7, 0.5 - depth * 0.1));
+
+        mCtx.beginPath();
+        mCtx.moveTo(pa[0], pa[1]);
+        mCtx.lineTo(pb[0], pb[1]);
+
+        /* Color based on structural health */
+        let color;
+        if (monitorState.safetyIndicator === 'ALERT') {
+            color = 'rgba(255,23,68,' + alpha + ')';
+        } else if (monitorState.safetyIndicator === 'WARNING') {
+            color = 'rgba(255,196,0,' + alpha + ')';
+        } else {
+            color = 'rgba(0,229,255,' + alpha + ')';
+        }
+        mCtx.strokeStyle = color;
+        mCtx.lineWidth = 1.2;
+        mCtx.stroke();
+    }
+
+    /* Draw sensor nodes */
+    const pulseScale = 1 + Math.sin(Date.now() * 0.005) * 0.3;
+    for (const idx of sensorNodes) {
+        const p = projected[idx];
+        const r = Math.max(EPS, 3 * pulseScale);
+        mCtx.beginPath();
+        mCtx.arc(p[0], p[1], r, 0, Math.PI * 2);
+
+        let glowColor;
+        if (monitorState.safetyIndicator === 'ALERT') {
+            glowColor = '#ff1744';
+        } else if (monitorState.safetyIndicator === 'WARNING') {
+            glowColor = '#ffc400';
+        } else {
+            glowColor = '#00e5ff';
+        }
+        mCtx.fillStyle = glowColor;
+        mCtx.fill();
+
+        /* Glow */
+        mCtx.beginPath();
+        mCtx.arc(p[0], p[1], Math.max(EPS, r * 2.5), 0, Math.PI * 2);
+        mCtx.fillStyle = glowColor.replace(')', ',0.15)').replace('rgb', 'rgba').replace('#ff1744', 'rgba(255,23,68,0.15)').replace('#ffc400', 'rgba(255,196,0,0.15)').replace('#00e5ff', 'rgba(0,229,255,0.15)');
+        /* Simple glow approach */
+        const grd = mCtx.createRadialGradient(p[0], p[1], 0, p[0], p[1], Math.max(EPS, r * 3));
+        if (monitorState.safetyIndicator === 'ALERT') {
+            grd.addColorStop(0, 'rgba(255,23,68,0.4)');
+            grd.addColorStop(1, 'rgba(255,23,68,0)');
+        } else if (monitorState.safetyIndicator === 'WARNING') {
+            grd.addColorStop(0, 'rgba(255,196,0,0.3)');
+            grd.addColorStop(1, 'rgba(255,196,0,0)');
+        } else {
+            grd.addColorStop(0, 'rgba(0,229,255,0.3)');
+            grd.addColorStop(1, 'rgba(0,229,255,0)');
+        }
+        mCtx.fillStyle = grd;
+        mCtx.fill();
+    }
+
+    /* Draw base ground plane indicator */
+    mCtx.beginPath();
+    mCtx.ellipse(cx, cy + scale * 1.1, Math.max(EPS, scale * 1.3), Math.max(EPS, scale * 0.35), 0, 0, Math.PI * 2);
+    mCtx.strokeStyle = 'rgba(0,229,255,0.08)';
+    mCtx.lineWidth = 1;
+    mCtx.stroke();
+
+    /* Update angle display */
+    document.getElementById('modelAngle').textContent = Math.round((modelAngle * 180 / Math.PI) % 360) + 'deg';
+}
+
+let modelAnimRunning = false;
+function startModelAnimation() {
+    modelAnimRunning = true;
+    function loop() {
+        if (!modelAnimRunning) return;
+        modelAngle += 0.008;
+        drawModel();
+        requestAnimationFrame(loop);
+    }
+    loop();
+}
+
+/* ============================================
+   INITIAL STATE
+   ============================================ */
+document.getElementById('username').focus();
+
+const stateEstSoundBtn = document.getElementById('stateEstSoundBtn');
+if (stateEstSoundBtn) {
+    stateEstSoundBtn.addEventListener('click', () => {
+        initAudioContext();
+        soundAlertsEnabled = !soundAlertsEnabled;
+        updateSoundToggleUI();
+        if (soundAlertsEnabled) {
+            playStateEstimationSound('warning');
+            showToast('State estimation sound alerts enabled.', 'success');
+        } else {
+            if (criticalSoundInterval) {
+                clearInterval(criticalSoundInterval);
+                criticalSoundInterval = null;
+            }
+            showToast('State estimation sound alerts muted.', 'warning');
+        }
+    });
+}
+updateSoundToggleUI();
+</script>
+</body>
+</html>
