@@ -652,6 +652,12 @@ let lastFirebaseSnapshot = null;
 let chartStreamInterval = null;
 const CHART_STREAM_MS = 800;
 
+function pushHistory(arr, val) {
+    arr.push(val);
+    while (arr.length > DATA_POINTS) arr.shift();
+    return arr;
+}
+
 function refreshKalmanArrays() {
     const ks = kalmanSmooth(strainHistory, 5);
     const kv = kalmanSmooth(vibHistory, 5);
@@ -872,16 +878,6 @@ function updateSoundToggleUI() {
     icon.className = soundAlertsEnabled ? 'fas fa-volume-high' : 'fas fa-volume-xmark';
     btn.style.color = soundAlertsEnabled ? 'var(--accent)' : 'var(--text-secondary)';
     btn.title = soundAlertsEnabled ? 'Sound alerts ON — click to mute' : 'Sound alerts OFF — click to enable';
-}
-
-function pushHistory(arr, val) {
-    arr.push(val);
-    while (arr.length > DATA_POINTS) arr.shift();
-    return arr;
-}
-    arr.push(val);
-    while (arr.length > DATA_POINTS) arr.shift();
-    return arr;
 }
 
 function applyFirebaseData(data) {
@@ -1516,7 +1512,6 @@ function clearAlertEffects() {
         clearInterval(criticalSoundInterval);
         criticalSoundInterval = null;
     }
-    lastSoundLevel = null;
 }
 
 /* ============================================
